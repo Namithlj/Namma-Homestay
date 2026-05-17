@@ -83,7 +83,7 @@ fun HomestayCard(homestay: Homestay, onClick: () -> Unit) {
     ) {
         Column {
             AsyncImage(
-                model = homestay.imageUrl,
+                model = homestay.imageUrls.firstOrNull() ?: "",
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -104,9 +104,9 @@ fun HomestayCard(homestay: Homestay, onClick: () -> Unit) {
 }
 
 fun getDemoData() = listOf(
-    Homestay(id = "1", title = "Coorg Nature Stay", location = "Madikeri", price = "2500", imageUrl = "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800"),
-    Homestay(id = "2", title = "Chikmagalur Coffee Estate", location = "Chikmagalur", price = "3000", imageUrl = "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=800"),
-    Homestay(id = "3", title = "Gokarna Beach Shack", location = "Gokarna", price = "1800", imageUrl = "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800")
+    Homestay(id = "1", title = "Coorg Nature Stay", location = "Madikeri", price = "2500", imageUrls = listOf("https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800")),
+    Homestay(id = "2", title = "Chikmagalur Coffee Estate", location = "Chikmagalur", price = "3000", imageUrls = listOf("https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=800")),
+    Homestay(id = "3", title = "Gokarna Beach Shack", location = "Gokarna", price = "1800", imageUrls = listOf("https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800"))
 )
 
 @Preview(showBackground = true)

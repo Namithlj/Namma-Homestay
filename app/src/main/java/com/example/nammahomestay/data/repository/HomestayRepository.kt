@@ -4,14 +4,17 @@ import android.content.Context
 import android.net.Uri
 import com.example.nammahomestay.data.model.Booking
 import com.example.nammahomestay.data.model.Homestay
+import com.example.nammahomestay.data.model.User
 import com.example.nammahomestay.data.remote.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.postgrest.query.filter.FilterBuilder
+import io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -21,11 +24,10 @@ class HomestayRepository {
     private val db = SupabaseClient.client.postgrest
     private val supabaseStorage = SupabaseClient.client.storage
 
-    fun uploadImage(context: Context, uri: Uri, onSuccess: (String) -> Unit, onFailure: (String) -> Unit) {
-        val fileName = "homestay_${System.currentTimeMillis()}.jpg"
-        
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
+    suspend fun uploadImages(context: Context, uris: List<Uri>): List<String> = withContext(Dispatchers.IO) {
+        val uploadJobs = uris.map { uri ->
+            async {
+                val fileName = "homestay_${System.currentTimeMillis()}_${uri.lastPathSegment}.jpg"
                 val inputStream = context.contentResolver.openInputStream(uri)
                 val bytes = inputStream?.readBytes() ?: throw Exception("Could not read image")
                 inputStream.close()
@@ -34,22 +36,14 @@ class HomestayRepository {
                 bucket.upload(fileName, bytes) {
                     upsert = true
                 }
-                
-                val url = bucket.publicUrl(fileName)
-                
-                withContext(Dispatchers.Main) {
-                    onSuccess(url)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    onFailure(e.message ?: "Upload failed")
-                }
+                bucket.publicUrl(fileName)
             }
         }
+        uploadJobs.awaitAll()
     }
 
     fun register(
-        email: String,
+        user: User,
         password: String,
         onSuccess: () -> Unit,
         onFailure: (String) -> Unit
@@ -57,9 +51,16 @@ class HomestayRepository {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 auth.signUpWith(Email) {
-                    this.email = email
+                    this.email = user.email
                     this.password = password
                 }
+                
+                val userId = auth.currentUserOrNull()?.id ?: ""
+                val profile = user.copy(uid = userId)
+                
+                // Save additional info to 'profiles' table
+                db.from("profiles").insert(profile)
+                
                 withContext(Dispatchers.Main) {
                     onSuccess()
                 }
@@ -114,7 +115,7 @@ class HomestayRepository {
             try {
                 val homestay = db.from("homestays").select {
                     filter {
-                        eq("id", id)
+                        PostgrestFilterBuilder::eq.invoke(this, "id", id)
                     }
                 }.decodeSingleOrNull<Homestay>()
                 withContext(Dispatchers.Main) {
@@ -172,8 +173,20 @@ class HomestayRepository {
         }
     }
 
+    suspend fun getUserProfile(userId: String): User? = withContext(Dispatchers.IO) {
+        try {
+            db.from("profiles").select {
+                filter {
+                    PostgrestFilterBuilder::eq.invoke(this, "uid", userId)
+                }
+            }.decodeSingleOrNull<User>()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun getCurrentUser() = auth.currentUserOrNull()?.let {
-        com.example.nammahomestay.data.model.User(
+        User(
             uid = it.id,
             email = it.email ?: ""
         )

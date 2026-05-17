@@ -8,10 +8,12 @@ data class Homestay(
     val title: String = "",
     val location: String = "",
     val price: String = "",
-    val imageUrl: String = "",
+    val imageUrls: List<String> = emptyList(),
     val description: String = "",
     val ownerId: String = "",
     val guestLimit: String = "",
-    val latitude: Double = 12.9716, // Default to Bangalore
+    val contactNo: String = "",
+    val ownerName: String = "",
+    val latitude: Double = 12.9716,
     val longitude: Double = 77.5946
 )

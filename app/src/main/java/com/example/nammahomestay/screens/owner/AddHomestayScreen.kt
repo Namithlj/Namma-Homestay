@@ -3,9 +3,12 @@ package com.example.nammahomestay.screens.owner
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,36 +20,48 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.example.nammahomestay.data.model.Homestay
+import com.example.nammahomestay.data.model.User
 import com.example.nammahomestay.data.repository.HomestayRepository
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddHomestayScreen(navController: NavController) {
     val repo = HomestayRepository()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentUser = repo.getCurrentUser()
+    var ownerProfile by remember { mutableStateOf<com.example.nammahomestay.data.model.User?>(null) }
+
+    LaunchedEffect(currentUser) {
+        currentUser?.let {
+            ownerProfile = repo.getUserProfile(it.uid)
+        }
+    }
 
     var title by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var guestLimit by remember { mutableStateOf("") }
-    var imageUrl by remember { mutableStateOf("") }
-    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    var contactNo by remember { mutableStateOf("") }
+    var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var isUploading by remember { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        imageUri = uri
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 6)
+    ) { uris ->
+        selectedImageUris = uris
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add New Homestay") },
+                title = { Text("List Your Homestay") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -62,76 +77,93 @@ fun AddHomestayScreen(navController: NavController) {
                 .padding(24.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            // Image Picker
+            Text(text = "Property Photos (Up to 6)", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            
+            // Multiple Image Picker
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp),
-                onClick = { launcher.launch("image/*") }
+                onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             ) {
-                if (imageUri != null) {
-                    Image(
-                        painter = rememberAsyncImagePainter(imageUri),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
+                if (selectedImageUris.isNotEmpty()) {
+                    LazyRow(modifier = Modifier.fillMaxSize()) {
+                        items(selectedImageUris) { uri ->
+                            Image(
+                                painter = rememberAsyncImagePainter(uri),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .width(200.dp)
+                                    .fillMaxHeight(),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    }
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Click to select image")
+                        Text("Tap to select 5-6 images")
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Location") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("City/Location") }, modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(value = price, onValueChange = { price = it }, label = { Text("Price per night (₹)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = price, onValueChange = { price = it }, label = { Text("Price per night (₹)") }, modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(value = guestLimit, onValueChange = { guestLimit = it }, label = { Text("Guest Limit") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = guestLimit, onValueChange = { guestLimit = it }, label = { Text("Guest Capacity") }, modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            OutlinedTextField(value = contactNo, onValueChange = { contactNo = it }, label = { Text("Contact Number") }, modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("About your Homestay") }, modifier = Modifier.fillMaxWidth(), minLines = 4, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
 
-            Spacer(modifier = Modifier.height(30.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             if (isUploading) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
             } else {
                 Button(
                     onClick = {
-                        if (title.isNotEmpty() && location.isNotEmpty() && price.isNotEmpty() && imageUri != null) {
+                        if (title.isNotEmpty() && location.isNotEmpty() && price.isNotEmpty() && selectedImageUris.isNotEmpty()) {
                             isUploading = true
-                            repo.uploadImage(context, imageUri!!, { url ->
-                                val newHome = Homestay(
-                                    title = title,
-                                    location = location,
-                                    price = price,
-                                    description = description,
-                                    guestLimit = guestLimit,
-                                    imageUrl = url
-                                )
-                                repo.addHomestay(newHome, {
+                            scope.launch {
+                                try {
+                                    val urls = repo.uploadImages(context, selectedImageUris)
+                                    val newHome = Homestay(
+                                        title = title,
+                                        location = location,
+                                        price = price,
+                                        description = description,
+                                        guestLimit = guestLimit,
+                                        contactNo = contactNo,
+                                        ownerName = ownerProfile?.name ?: "Host",
+                                        imageUrls = urls
+                                    )
+                                    repo.addHomestay(newHome, {
+                                        isUploading = false
+                                        Toast.makeText(context, "Homestay Listed Successfully!", Toast.LENGTH_SHORT).show()
+                                        navController.popBackStack()
+                                    }, {
+                                        isUploading = false
+                                        Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+                                    })
+                                } catch (e: Exception) {
                                     isUploading = false
-                                    Toast.makeText(context, "Homestay Added!", Toast.LENGTH_SHORT).show()
-                                    navController.popBackStack()
-                                }, {
-                                    isUploading = false
-                                    Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-                                })
-                            }, {
-                                isUploading = false
-                                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-                            })
+                                    Toast.makeText(context, e.message ?: "Failed to upload images", Toast.LENGTH_SHORT).show()
+                                }
+                            }
                         } else {
-                            Toast.makeText(context, "Please fill all fields and select an image", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Please fill required fields and select images", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
                 ) {
-                    Text("Submit Listing")
+                    Text("List My Home", fontSize = 18.sp)
                 }
             }
         }
