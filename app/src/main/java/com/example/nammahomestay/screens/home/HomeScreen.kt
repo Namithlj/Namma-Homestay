@@ -74,6 +74,9 @@ fun HomeScreen(navController: NavController) {
 
 @Composable
 fun HomestayCard(homestay: Homestay, onClick: () -> Unit) {
+    // Determine which image URL to show
+    val displayImageUrl = homestay.imageUrls.firstOrNull() ?: homestay.imageUrl
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -83,7 +86,7 @@ fun HomestayCard(homestay: Homestay, onClick: () -> Unit) {
     ) {
         Column {
             AsyncImage(
-                model = homestay.imageUrls.firstOrNull() ?: "",
+                model = displayImageUrl.ifEmpty { "https://via.placeholder.com/800x400?text=Homestay" },
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()

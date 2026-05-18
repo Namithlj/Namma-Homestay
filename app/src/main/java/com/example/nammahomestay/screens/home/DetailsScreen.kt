@@ -73,7 +73,9 @@ fun DetailsScreen(navController: NavController, homestayId: String) {
             }
         } else if (homestay != null) {
             val h = homestay!!
-            val pagerState = rememberPagerState(pageCount = { h.imageUrls.size.coerceAtLeast(1) })
+            // Determine images list
+            val allImages = if (h.imageUrls.isNotEmpty()) h.imageUrls else if (h.imageUrl.isNotEmpty()) listOf(h.imageUrl) else emptyList()
+            val pagerState = rememberPagerState(pageCount = { allImages.size.coerceAtLeast(1) })
 
             Column(
                 modifier = Modifier
@@ -83,13 +85,13 @@ fun DetailsScreen(navController: NavController, homestayId: String) {
             ) {
                 // Image Carousel using HorizontalPager
                 Box(modifier = Modifier.fillMaxWidth().height(300.dp)) {
-                    if (h.imageUrls.isNotEmpty()) {
+                    if (allImages.isNotEmpty()) {
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             AsyncImage(
-                                model = h.imageUrls[page],
+                                model = allImages[page],
                                 contentDescription = "Image $page",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
@@ -97,19 +99,21 @@ fun DetailsScreen(navController: NavController, homestayId: String) {
                         }
                         
                         // Page Indicator
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(16.dp),
-                            color = Color.Black.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = "${pagerState.currentPage + 1} / ${h.imageUrls.size}",
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                fontSize = 12.sp
-                            )
+                        if (allImages.size > 1) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(16.dp),
+                                color = Color.Black.copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "${pagerState.currentPage + 1} / ${allImages.size}",
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     } else {
                         // Fallback image

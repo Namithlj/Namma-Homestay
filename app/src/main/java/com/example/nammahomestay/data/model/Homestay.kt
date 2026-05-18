@@ -9,6 +9,7 @@ data class Homestay(
     val location: String = "",
     val price: String = "",
     val imageUrls: List<String> = emptyList(),
+    val imageUrl: String = "", // Added for backward compatibility with old data
     val description: String = "",
     val ownerId: String = "",
     val guestLimit: String = "",
