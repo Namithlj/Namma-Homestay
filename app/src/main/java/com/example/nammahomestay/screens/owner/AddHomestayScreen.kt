@@ -35,7 +35,7 @@ fun AddHomestayScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentUser = repo.getCurrentUser()
-    var ownerProfile by remember { mutableStateOf<com.example.nammahomestay.data.model.User?>(null) }
+    var ownerProfile by remember { mutableStateOf<User?>(null) }
 
     LaunchedEffect(currentUser) {
         currentUser?.let {
@@ -77,7 +77,7 @@ fun AddHomestayScreen(navController: NavController) {
                 .padding(24.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Text(text = "Property Photos (Up to 6)", style = MaterialTheme.typography.titleMedium)
+            Text(text = "Property Photos (5-6 recommended)", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             
             // Multiple Image Picker
@@ -85,7 +85,12 @@ fun AddHomestayScreen(navController: NavController) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp),
-                onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                onClick = { 
+                    if (!isUploading) {
+                        launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                },
+                elevation = CardDefaults.cardElevation(2.dp)
             ) {
                 if (selectedImageUris.isNotEmpty()) {
                     LazyRow(modifier = Modifier.fillMaxSize()) {
@@ -102,7 +107,10 @@ fun AddHomestayScreen(navController: NavController) {
                     }
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Tap to select 5-6 images")
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Tap to select images")
+                            Text("Selected: ${selectedImageUris.size}", fontSize = 12.sp, color = androidx.compose.ui.graphics.Color.Gray)
+                        }
                     }
                 }
             }
@@ -124,7 +132,13 @@ fun AddHomestayScreen(navController: NavController) {
             Spacer(modifier = Modifier.height(32.dp))
 
             if (isUploading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(8.dp))
+                        Text("Uploading images and listing your home...")
+                    }
+                }
             } else {
                 Button(
                     onClick = {
@@ -146,14 +160,16 @@ fun AddHomestayScreen(navController: NavController) {
                                     repo.addHomestay(newHome, {
                                         isUploading = false
                                         Toast.makeText(context, "Homestay Listed Successfully!", Toast.LENGTH_SHORT).show()
-                                        navController.popBackStack()
+                                        navController.navigate("home") {
+                                            popUpTo("role_selection")
+                                        }
                                     }, {
                                         isUploading = false
                                         Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
                                     })
                                 } catch (e: Exception) {
                                     isUploading = false
-                                    Toast.makeText(context, e.message ?: "Failed to upload images", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Upload failed: ${e.message}", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         } else {
@@ -166,6 +182,7 @@ fun AddHomestayScreen(navController: NavController) {
                     Text("List My Home", fontSize = 18.sp)
                 }
             }
+            Spacer(Modifier.height(40.dp))
         }
     }
 }

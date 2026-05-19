@@ -9,7 +9,6 @@ import com.example.nammahomestay.data.remote.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 class HomestayRepository {
 
@@ -25,18 +25,25 @@ class HomestayRepository {
     private val supabaseStorage = SupabaseClient.client.storage
 
     suspend fun uploadImages(context: Context, uris: List<Uri>): List<String> = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
         val uploadJobs = uris.map { uri ->
             async {
-                val fileName = "homestay_${System.currentTimeMillis()}_${uri.lastPathSegment}.jpg"
-                val inputStream = context.contentResolver.openInputStream(uri)
-                val bytes = inputStream?.readBytes() ?: throw Exception("Could not read image")
-                inputStream.close()
+                val fileName = "homestay_${System.currentTimeMillis()}_${UUID.randomUUID()}.jpg"
+                val inputStream = appContext.contentResolver.openInputStream(uri)
+                    ?: throw Exception("Could not open input stream for URI: $uri")
+                
+                val bytes = inputStream.use { it.readBytes() }
+                if (bytes.isEmpty()) throw Exception("Image is empty")
 
                 val bucket = supabaseStorage.from("homestay-images")
-                bucket.upload(fileName, bytes) {
-                    upsert = true
+                try {
+                    bucket.upload(fileName, bytes) {
+                        upsert = true
+                    }
+                    bucket.publicUrl(fileName)
+                } catch (e: Exception) {
+                    throw Exception("Supabase upload error: ${e.message}")
                 }
-                bucket.publicUrl(fileName)
             }
         }
         uploadJobs.awaitAll()
@@ -50,16 +57,16 @@ class HomestayRepository {
     ) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                auth.signUpWith(Email) {
+                val response = auth.signUpWith(Email) {
                     this.email = user.email
                     this.password = password
                 }
                 
                 val userId = auth.currentUserOrNull()?.id ?: ""
-                val profile = user.copy(uid = userId)
-                
-                // Save additional info to 'profiles' table
-                db.from("profiles").insert(profile)
+                if (userId.isNotEmpty()) {
+                    val profile = user.copy(uid = userId)
+                    db.from("profiles").insert(profile)
+                }
                 
                 withContext(Dispatchers.Main) {
                     onSuccess()
@@ -115,7 +122,7 @@ class HomestayRepository {
             try {
                 val homestay = db.from("homestays").select {
                     filter {
-                        PostgrestFilterBuilder::eq.invoke(this, "id", id)
+                        io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder::eq.invoke(this, "id", id)
                     }
                 }.decodeSingleOrNull<Homestay>()
                 withContext(Dispatchers.Main) {
@@ -133,7 +140,10 @@ class HomestayRepository {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val userId = auth.currentUserOrNull()?.id ?: ""
-                val newHome = homestay.copy(ownerId = userId)
+                val newHome = homestay.copy(
+                    id = UUID.randomUUID().toString(),
+                    ownerId = userId
+                )
                 db.from("homestays").insert(newHome)
                 withContext(Dispatchers.Main) {
                     onSuccess()
@@ -150,7 +160,10 @@ class HomestayRepository {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val userId = auth.currentUserOrNull()?.id ?: ""
-                val newBooking = booking.copy(userId = userId)
+                val newBooking = booking.copy(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId
+                )
                 db.from("bookings").insert(newBooking)
                 withContext(Dispatchers.Main) {
                     onSuccess()
@@ -177,11 +190,30 @@ class HomestayRepository {
         try {
             db.from("profiles").select {
                 filter {
-                    PostgrestFilterBuilder::eq.invoke(this, "uid", userId)
+                    io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder::eq.invoke(this, "uid", userId)
                 }
             }.decodeSingleOrNull<User>()
         } catch (e: Exception) {
             null
+        }
+    }
+
+    fun getHomestaysByOwnerId(ownerId: String, onSuccess: (List<Homestay>) -> Unit, onFailure: (String) -> Unit) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val homestays = db.from("homestays").select {
+                    filter {
+                        io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder::eq.invoke(this, "ownerid", ownerId)
+                    }
+                }.decodeList<Homestay>()
+                withContext(Dispatchers.Main) {
+                    onSuccess(homestays)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onFailure(e.message ?: "Error fetching your homestays")
+                }
+            }
         }
     }
 
